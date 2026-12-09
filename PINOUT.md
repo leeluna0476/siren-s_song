@@ -18,4 +18,4 @@
 |PIN\_NAME|PIN\_NO|Description|
 |---|---|---|
 |SND|D9|PWM. A Buzzer that outputs the sound.|
-|LED|D10|PWM. An led that shows the resonance of the sound.|
+|LED|D10|Active-low PWM. An LED that shows the resonance of the sound.|

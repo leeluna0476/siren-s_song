@@ -139,7 +139,8 @@ void update_instrument_toggles(void) {
 
 instrument_state_t read_instrument(void) {
   const uint16_t humidity_raw = analogRead(HUMIDITY_PIN);
-  instrument_state_t instrument = {NO_PITCH, FREQUENCY_SILENCE, humidity_raw};
+  const uint16_t pedal_raw = analogRead(PEDAL_PIN);
+  instrument_state_t instrument = {NO_PITCH, FREQUENCY_SILENCE, humidity_raw, pedal_raw};
   for (size_t index = 0; index < sizeof(NOTE_SWITCHES) / sizeof(NOTE_SWITCHES[0]); ++index) {
     const struct note_switch key = NOTE_SWITCHES[index];
     if (switch_is_on(key.pin)) {

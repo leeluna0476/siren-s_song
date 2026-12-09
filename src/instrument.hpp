@@ -25,6 +25,7 @@ typedef struct {
   pitch_class_t pitch_class;
   uint16_t frequency_hz;
   uint16_t humidity_raw;
+  uint16_t pedal_raw;
 } instrument_state_t;
 
 void setup_instrument(void);

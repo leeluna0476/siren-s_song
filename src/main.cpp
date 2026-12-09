@@ -2,10 +2,12 @@
 
 #include "buzz.hpp"
 #include "instrument.hpp"
+#include "resonance_led.hpp"
 
 void setup(void) {
   setup_instrument();
   setup_buzzer();
+  setup_resonance_led();
 }
 
 void loop(void) {
@@ -16,4 +18,5 @@ void loop(void) {
     output_frequency_hz = apply_humidity_noise(output_frequency_hz, instrument.humidity_raw);
   }
   play_buzzer(output_frequency_hz);
+  update_resonance_led(output_frequency_hz != 0, instrument.pedal_raw);
 }
