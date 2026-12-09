@@ -1,54 +1,49 @@
 #include "buzz.hpp"
 
-// CTC: Timer/Counter Top == OCR2A. turn off.
-void setup_timer2a_ctc(bool oc_on, unsigned int presc, unsigned int freq) {
-  TCCR2A = 0x00; // turn off timer while setup
-  TCCR2B = 0x00;
+#include <Arduino.h>
+#include <avr/io.h>
 
-  TCNT2 = 0;                     // Timer/Counter Bottom
-  OCR2A = calc_ocr(presc, freq); // TCNT2 is compared with this value
-  TIFR2 = (1 << OCF2A);          // initialize COMPA flag
+#define BUZZER_PIN 11  // PB3 / OC2A on Arduino Uno R3
 
-  TCCR2A = (1 << WGM21);
-  set_oc(&TCCR2A, oc_on);
-  TCCR2B = calc_tccrb(presc);
+// The array index is the CS22:CS20 value in TCCR2B.
+static const uint16_t TIMER2_PRESCALERS[] = {0, 1, 8, 32, 64, 128, 256, 1024};
+static uint16_t current_frequency_hz = 0;
+
+void setup_buzzer(void) {
+  TCCR2B = 0;
+  TCCR2A = _BV(WGM21);
+  digitalWrite(BUZZER_PIN, LOW);
+  pinMode(BUZZER_PIN, OUTPUT);
+  current_frequency_hz = 0;
 }
 
-uint8_t calc_tccrb(unsigned int presc) {
-  switch (presc) {
-  case 1:
-    return 0x01;
-  case 8:
-    return 0x02;
-  case 32:
-    return 0x03;
-  case 64:
-    return 0x04;
-  case 128:
-    return 0x05;
-  case 256:
-    return 0x06;
-  case 1024:
-    return 0x07;
-  default:
-    return 0x00;
+void play_buzzer(uint16_t frequency_hz) {
+  if (frequency_hz == current_frequency_hz) {
+    return;
   }
-}
+  current_frequency_hz = frequency_hz;
 
-// calculate the output compare register value
-uint8_t calc_ocr(unsigned int presc, unsigned int freq) {
-  if (presc == 0 || freq == 0) {
-    return 0x00;
+  // OCR2A is updated immediately in CTC mode. Restart from zero on each note change.
+  TCCR2B = 0;
+  TCCR2A = _BV(WGM21);
+  if (frequency_hz == 0) {
+    return;
   }
-  uint32_t ocr = F_CPU / (2UL * presc * freq) - 1;
-  return ocr > 0xFF ? 0x00 : ocr;
-}
 
-// turns on/off the output compare mode
-void set_oc(volatile uint8_t* tccra, bool on) {
-  if (on) {
-    *tccra |= (1 << COM2A0);
-  } else {
-    *tccra &= ~(1 << COM2A0);
+  for (uint8_t clock_select = 1;
+       clock_select < sizeof(TIMER2_PRESCALERS) / sizeof(TIMER2_PRESCALERS[0]); ++clock_select) {
+    // Each compare match toggles OC2A, so a full period takes two matches.
+    const uint32_t divisor = 2UL * TIMER2_PRESCALERS[clock_select] * frequency_hz;
+    const uint32_t timer_ticks = (F_CPU + divisor / 2) / divisor;
+    if (timer_ticks > UINT8_MAX + 1U) {
+      continue;
+    }
+
+    TCNT2 = 0;
+    OCR2A = (uint8_t)(timer_ticks - 1);
+    TIFR2 = _BV(OCF2A);
+    TCCR2A = _BV(WGM21) | _BV(COM2A0);
+    TCCR2B = clock_select;
+    return;
   }
 }
