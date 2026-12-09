@@ -1,15 +1,21 @@
 # PINOUT
+# INPUT
 |PIN\_NAME|PIN\_NO|Description|
 |---|---|---|
-|SW0|D10|C4|
-|SW1|D9|D4|
-|SW2|D8|E4|
-|SW3|D7|F4|
-|SW4|D6|G4|
-|SW5|D5|A4|
-|SW6|D4|B4|
-|SW7|D3|# (Toggle)|
-|SW8|D2|Octave (Toggle: 0=Oct4, 1: Oct5)|
-|SND|D11|A Buzzer that outputs the sound.|
-|ILL|A4|Pedal (Only visualized. No effect to the sound.)|
-|DHT|A5|A Noise to the sound.|
+|SW0|D8|C4|
+|SW1|D7|D4|
+|SW2|D6|E4|
+|SW3|D5|F4|
+|SW4|D4|G4|
+|SW5|D3|A4|
+|SW6|D2|B4|
+|SW7|A4|# (Toggle)|
+|SW8|A5|Octave (Toggle: 0=Oct4, 1: Oct5)|
+|ILL|A2|Pedal (Only visualized. No effect to the sound.)|
+|DHT|A3|A Noise to the sound.|
+
+# OUTPUT
+|PIN\_NAME|PIN\_NO|Description|
+|---|---|---|
+|SND|D9|PWM. A Buzzer that outputs the sound.|
+|LED|D10|PWM. An led that shows the resonance of the sound.|

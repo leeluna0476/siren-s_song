@@ -4,22 +4,24 @@
 #include <avr/interrupt.h>
 #include <util/atomic.h>
 
-#define HUMIDITY_PIN A5
-#define SHARP_TOGGLE_MASK _BV(PIND3)
-#define OCTAVE_TOGGLE_MASK _BV(PIND2)
+#define PEDAL_PIN A2
+#define HUMIDITY_PIN A3
+// A4 and A5 use the same bit positions in PINC and PCMSK1.
+#define SHARP_TOGGLE_MASK _BV(PCINT12)
+#define OCTAVE_TOGGLE_MASK _BV(PCINT13)
 #define TOGGLE_PIN_MASK (SHARP_TOGGLE_MASK | OCTAVE_TOGGLE_MASK)
 #define TOGGLE_DEBOUNCE_MS 200UL
 
 typedef enum {
-  SW0 = 10,
-  SW1 = 9,
-  SW2 = 8,
-  SW3 = 7,
-  SW4 = 6,
-  SW5 = 5,
-  SW6 = 4,
-  SW7 = 3,  // Sharp selector
-  SW8 = 2,  // Octave selector
+  SW0 = 8,
+  SW1 = 7,
+  SW2 = 6,
+  SW3 = 5,
+  SW4 = 4,
+  SW5 = 3,
+  SW6 = 2,
+  SW7 = A4,  // Sharp selector
+  SW8 = A5,  // Octave selector
 } switch_pin_t;
 
 typedef enum {
@@ -74,15 +76,15 @@ static const note_frequency_t NOTE_FREQUENCIES[] = {
 };
 
 static volatile uint8_t sw_event = 0;
-static volatile uint8_t prev_pind;
+static volatile uint8_t prev_pinc;
 static volatile unsigned long last_sharp_press;
 static volatile unsigned long last_octave_press;
 static uint8_t toggle_modes = 0;
 
-ISR(PCINT2_vect) {
-  const uint8_t now = PIND & TOGGLE_PIN_MASK;
-  const uint8_t falling_edges = prev_pind & (uint8_t)~now;
-  prev_pind = now;
+ISR(PCINT1_vect) {
+  const uint8_t now = PINC & TOGGLE_PIN_MASK;
+  const uint8_t falling_edges = prev_pinc & (uint8_t)~now;
+  prev_pinc = now;
 
   if (falling_edges == 0) {
     return;
@@ -110,6 +112,7 @@ void setup_instrument(void) {
   }
   pinMode(SW7, INPUT_PULLUP);
   pinMode(SW8, INPUT_PULLUP);
+  pinMode(PEDAL_PIN, INPUT);
   pinMode(HUMIDITY_PIN, INPUT);
 
   const unsigned long first_press_time = millis() - TOGGLE_DEBOUNCE_MS;
@@ -118,10 +121,10 @@ void setup_instrument(void) {
     last_octave_press = first_press_time;
     sw_event = 0;
     toggle_modes = 0;
-    PCMSK2 |= _BV(PCINT19) | _BV(PCINT18);
-    PCIFR = _BV(PCIF2);
-    prev_pind = PIND & TOGGLE_PIN_MASK;
-    PCICR |= _BV(PCIE2);
+    PCMSK1 |= TOGGLE_PIN_MASK;
+    PCIFR = _BV(PCIF1);
+    prev_pinc = PINC & TOGGLE_PIN_MASK;
+    PCICR |= _BV(PCIE1);
   }
 }
 
