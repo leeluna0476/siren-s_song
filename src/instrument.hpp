@@ -24,13 +24,13 @@ typedef enum {
 typedef struct {
   pitch_class_t pitch_class;
   uint16_t frequency_hz;
-  uint16_t humidity_raw;
+  float humidity_delta_pp;
   uint16_t pedal_raw;
 } instrument_state_t;
 
 void setup_instrument(void);
 void update_instrument_toggles(void);
 instrument_state_t read_instrument(void);
-uint16_t apply_humidity_noise(uint16_t frequency_hz, uint16_t humidity_raw);
+uint16_t apply_humidity_noise(uint16_t frequency_hz, float humidity_delta_pp);
 
 #endif

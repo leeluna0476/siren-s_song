@@ -1,7 +1,9 @@
 #include "instrument.hpp"
 
 #include <Arduino.h>
+#include <DHT.h>
 #include <avr/interrupt.h>
+#include <math.h>
 #include <util/atomic.h>
 
 #define PEDAL_PIN A2
@@ -11,6 +13,13 @@
 #define OCTAVE_TOGGLE_MASK _BV(PCINT13)
 #define TOGGLE_PIN_MASK (SHARP_TOGGLE_MASK | OCTAVE_TOGGLE_MASK)
 #define TOGGLE_DEBOUNCE_MS 200UL
+
+static constexpr unsigned long HUMIDITY_SAMPLE_INTERVAL_MS = 2200;
+static constexpr uint8_t HUMIDITY_BASELINE_SAMPLES = 5;
+static constexpr float HUMIDITY_NOISE_START_PP = 2.0f;
+static constexpr float HUMIDITY_NOISE_MAX_PP = 8.0f;
+static constexpr float HUMIDITY_NOISE_MAX_CENTS = 40.0f;
+static constexpr unsigned long HUMIDITY_NOISE_UPDATE_MS = 40;
 
 typedef enum {
   SW0 = 8,
@@ -81,6 +90,9 @@ static volatile unsigned long last_sharp_press;
 static volatile unsigned long last_octave_press;
 static uint8_t toggle_modes = 0;
 
+static DHT humidity_sensor(HUMIDITY_PIN, DHT22);
+static unsigned long last_humidity_sample_ms;
+
 ISR(PCINT1_vect) {
   const uint8_t now = PINC & TOGGLE_PIN_MASK;
   const uint8_t falling_edges = prev_pinc & (uint8_t)~now;
@@ -113,7 +125,8 @@ void setup_instrument(void) {
   pinMode(SW7, INPUT_PULLUP);
   pinMode(SW8, INPUT_PULLUP);
   pinMode(PEDAL_PIN, INPUT);
-  pinMode(HUMIDITY_PIN, INPUT);
+  humidity_sensor.begin();
+  last_humidity_sample_ms = millis();
 
   const unsigned long first_press_time = millis() - TOGGLE_DEBOUNCE_MS;
   ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
@@ -137,10 +150,34 @@ void update_instrument_toggles(void) {
   toggle_modes ^= events;
 }
 
+static float read_humidity_delta_pp(void) {
+  static float baseline_sum = 0.0f;
+  static uint8_t baseline_samples = 0;
+  static float delta_pp = 0.0f;
+
+  const unsigned long now = millis();
+  if (now - last_humidity_sample_ms < HUMIDITY_SAMPLE_INTERVAL_MS) {
+    return delta_pp;
+  }
+  last_humidity_sample_ms = now;
+
+  const float humidity = humidity_sensor.readHumidity();
+  if (!(humidity >= 0.0f && humidity <= 100.0f)) {
+    delta_pp = 0.0f;
+  } else if (baseline_samples < HUMIDITY_BASELINE_SAMPLES) {
+    // The first five valid readings establish the room humidity at startup.
+    baseline_sum += humidity;
+    ++baseline_samples;
+  } else {
+    delta_pp = humidity - baseline_sum / HUMIDITY_BASELINE_SAMPLES;
+  }
+  return delta_pp;
+}
+
 instrument_state_t read_instrument(void) {
-  const uint16_t humidity_raw = analogRead(HUMIDITY_PIN);
+  const float humidity_delta_pp = read_humidity_delta_pp();
   const uint16_t pedal_raw = analogRead(PEDAL_PIN);
-  instrument_state_t instrument = {NO_PITCH, FREQUENCY_SILENCE, humidity_raw, pedal_raw};
+  instrument_state_t instrument = {NO_PITCH, FREQUENCY_SILENCE, humidity_delta_pp, pedal_raw};
   for (size_t index = 0; index < sizeof(NOTE_SWITCHES) / sizeof(NOTE_SWITCHES[0]); ++index) {
     const struct note_switch key = NOTE_SWITCHES[index];
     if (switch_is_on(key.pin)) {
@@ -154,7 +191,26 @@ instrument_state_t read_instrument(void) {
   return instrument;
 }
 
-uint16_t apply_humidity_noise(uint16_t frequency_hz, uint16_t humidity_raw) {
-  (void)humidity_raw;
-  return frequency_hz;
+uint16_t apply_humidity_noise(uint16_t frequency_hz, float humidity_delta_pp) {
+  static unsigned long last_noise_update_ms;
+  static uint16_t last_note_hz = FREQUENCY_SILENCE;
+  static uint16_t modulated_hz = FREQUENCY_SILENCE;
+
+  if (frequency_hz == FREQUENCY_SILENCE || !(humidity_delta_pp > HUMIDITY_NOISE_START_PP)) {
+    last_note_hz = FREQUENCY_SILENCE;
+    return frequency_hz;
+  }
+
+  const unsigned long now = millis();
+  if (frequency_hz != last_note_hz || now - last_noise_update_ms >= HUMIDITY_NOISE_UPDATE_MS) {
+    const float limited_delta_pp = min(humidity_delta_pp, HUMIDITY_NOISE_MAX_PP);
+    const float strength = (limited_delta_pp - HUMIDITY_NOISE_START_PP) /
+                           (HUMIDITY_NOISE_MAX_PP - HUMIDITY_NOISE_START_PP);
+    const float offset_cents = HUMIDITY_NOISE_MAX_CENTS * strength * (random(-1000, 1001) / 1000.0f);
+    const float shifted_hz = frequency_hz * powf(2.0f, offset_cents / 1200.0f);
+    modulated_hz = (uint16_t)min(shifted_hz + 0.5f, (float)UINT16_MAX);
+    last_note_hz = frequency_hz;
+    last_noise_update_ms = now;
+  }
+  return modulated_hz;
 }
