@@ -1,5 +1,5 @@
-#ifndef BUZZ_HPP
-#define BUZZ_HPP
+#ifndef BUZZ_H
+#define BUZZ_H
 
 #include <stdint.h>
 

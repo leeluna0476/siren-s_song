@@ -1,4 +1,4 @@
-#include "buzz.hpp"
+#include "buzz.h"
 
 #include <Arduino.h>
 #include <avr/io.h>

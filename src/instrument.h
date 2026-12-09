@@ -1,5 +1,5 @@
-#ifndef INSTRUMENT_HPP
-#define INSTRUMENT_HPP
+#ifndef INSTRUMENT_H
+#define INSTRUMENT_H
 
 #include <stdint.h>
 
