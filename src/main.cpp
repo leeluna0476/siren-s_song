@@ -1,8 +1,8 @@
 #include <Arduino.h>
 
-#include "buzz.h"
-#include "instrument.h"
-#include "resonance_led.h"
+#include "buzz.hpp"
+#include "instrument.hpp"
+#include "resonance_led.hpp"
 
 void setup(void) {
   setup_instrument();

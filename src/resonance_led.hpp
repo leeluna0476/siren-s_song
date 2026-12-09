@@ -1,7 +1,6 @@
-#ifndef RESONANCE_LED_H
-#define RESONANCE_LED_H
+#ifndef RESONANCE_LED_HPP
+#define RESONANCE_LED_HPP
 
-#include <stdbool.h>
 #include <stdint.h>
 
 void setup_resonance_led(void);

@@ -1,4 +1,4 @@
-#include "resonance_led.h"
+#include "resonance_led.hpp"
 
 #include <Arduino.h>
 #include <avr/interrupt.h>

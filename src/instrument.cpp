@@ -1,11 +1,9 @@
-#include "instrument.h"
-
-#include "dht22.h"
+#include "instrument.hpp"
 
 #include <Arduino.h>
+#include <DHT.h>
 #include <avr/interrupt.h>
 #include <math.h>
-#include <stdlib.h>
 #include <util/atomic.h>
 
 #define PEDAL_PIN A2
@@ -31,8 +29,8 @@ typedef enum {
   SW4 = 4,
   SW5 = 3,
   SW6 = 2,
-  SW7 = PIN_A4,  // Sharp selector
-  SW8 = PIN_A5,  // Octave selector
+  SW7 = A4,  // Sharp selector
+  SW8 = A5,  // Octave selector
 } switch_pin_t;
 
 typedef enum {
@@ -92,6 +90,7 @@ static volatile unsigned long last_sharp_press;
 static volatile unsigned long last_octave_press;
 static uint8_t toggle_modes = 0;
 
+static DHT humidity_sensor(HUMIDITY_PIN, DHT22);
 static unsigned long last_humidity_sample_ms;
 
 ISR(PCINT1_vect) {
@@ -126,7 +125,7 @@ void setup_instrument(void) {
   pinMode(SW7, INPUT_PULLUP);
   pinMode(SW8, INPUT_PULLUP);
   pinMode(PEDAL_PIN, INPUT);
-  pinMode(HUMIDITY_PIN, INPUT_PULLUP);
+  humidity_sensor.begin();
   last_humidity_sample_ms = millis();
 
   const unsigned long first_press_time = millis() - TOGGLE_DEBOUNCE_MS;
@@ -162,7 +161,7 @@ static float read_humidity_delta_pp(void) {
   }
   last_humidity_sample_ms = now;
 
-  const float humidity = dht22_read_humidity(HUMIDITY_PIN);
+  const float humidity = humidity_sensor.readHumidity();
   if (!(humidity >= 0.0f && humidity <= 100.0f)) {
     delta_pp = 0.0f;
   } else if (baseline_samples < HUMIDITY_BASELINE_SAMPLES) {
@@ -207,8 +206,7 @@ uint16_t apply_humidity_noise(uint16_t frequency_hz, float humidity_delta_pp) {
     const float limited_delta_pp = min(humidity_delta_pp, HUMIDITY_NOISE_MAX_PP);
     const float strength = (limited_delta_pp - HUMIDITY_NOISE_START_PP) /
                            (HUMIDITY_NOISE_MAX_PP - HUMIDITY_NOISE_START_PP);
-    const long noise_sample = random() % 2001L - 1000L;
-    const float offset_cents = HUMIDITY_NOISE_MAX_CENTS * strength * (noise_sample / 1000.0f);
+    const float offset_cents = HUMIDITY_NOISE_MAX_CENTS * strength * (random(-1000, 1001) / 1000.0f);
     const float shifted_hz = frequency_hz * powf(2.0f, offset_cents / 1200.0f);
     modulated_hz = (uint16_t)min(shifted_hz + 0.5f, (float)UINT16_MAX);
     last_note_hz = frequency_hz;
