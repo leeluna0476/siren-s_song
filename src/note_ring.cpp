@@ -2,7 +2,6 @@
 
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
-#include <avr/pgmspace.h>
 
 static const uint8_t LED_NO = 16;
 static const uint8_t NEO_PIN = 12;
@@ -10,7 +9,7 @@ static const uint8_t NOTES_PER_GROUP = 3;
 static const unsigned long HOLD_MS = 500;
 
 // Packed RGB colors. The white channel is zero and RGB channels stay at or below 127.
-static const uint32_t NOTE_COLORS[PITCH_CLASS_COUNT] PROGMEM = {
+static const uint32_t NOTE_COLORS[PITCH_CLASS_COUNT] = {
     0x500000,  // C
     0x540000,  // C#
     0x590000,  // D
@@ -56,7 +55,7 @@ void update_note_ring(pitch_class_t pitch_class) {
     }
     if (pitch_class < PITCH_CLASS_COUNT && !pixels[pitch_class].active) {
       pixels[pitch_class].active = true;
-      ring.setPixelColor(note_pixel_index(pitch_class), pgm_read_dword(&NOTE_COLORS[pitch_class]));
+      ring.setPixelColor(note_pixel_index(pitch_class), NOTE_COLORS[pitch_class]);
       changed = true;
     }
     last_pitch_class = pitch_class;
