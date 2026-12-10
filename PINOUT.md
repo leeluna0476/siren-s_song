@@ -19,3 +19,4 @@
 |---|---|---|
 |SND|D9|PWM. A Buzzer that outputs the sound.|
 |LED|D10|Active-low PWM. An LED that shows the resonance of the sound.|
+|NEO|D12|Data input (DIN) for the 16-pixel GRBW ring with 12 note positions.|

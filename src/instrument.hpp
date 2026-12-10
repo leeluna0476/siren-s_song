@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-// C through B are NeoPixel indices shared by both octaves.
+// Pitch classes are ordered chromatically from C and shared by both octaves.
 typedef enum {
   PITCH_C,
   PITCH_C_SHARP,
