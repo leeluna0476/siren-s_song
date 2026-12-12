@@ -6,6 +6,8 @@
 #include <math.h>
 #include <util/atomic.h>
 
+#include "servo_sweep.hpp"
+
 #define PEDAL_PIN A2
 #define HUMIDITY_PIN A3
 // A4 and A5 use the same bit positions in PINC and PCMSK1.
@@ -156,7 +158,8 @@ static float read_humidity_delta_pp(void) {
   static float delta_pp = 0.0f;
 
   const unsigned long now = millis();
-  if (now - last_humidity_sample_ms < HUMIDITY_SAMPLE_INTERVAL_MS) {
+  // A normal DHT22 transaction takes about 7 ms including its start signal.
+  if (now - last_humidity_sample_ms < HUMIDITY_SAMPLE_INTERVAL_MS || !servo_has_time(10000)) {
     return delta_pp;
   }
   last_humidity_sample_ms = now;

@@ -24,5 +24,3 @@
 |SERVO|D11|Reserved for the ultrasonic sensor mount.|
 |TRIG|A0|Trigger for the HC-SR04 ultrasonic sensor.|
 |PROXIMITY_LED|D13|Active-high LED. Lights for 1 second when an object enters the 50 cm range.|
-
-Connect the HC-SR04 to 5V and GND. Connect D13 to the LED anode through a 220–330 Ω resistor and connect the cathode to GND.

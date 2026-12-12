@@ -24,17 +24,17 @@ static bool pedal_released_during_fade;
 // D9 and D10 share Timer1. Timer2 drives software PWM on PB2 instead.
 ISR(TIMER2_OVF_vect) {
   const uint8_t duty = pwm_brightness;
-  OCR2A = duty;
-  TIFR2 = _BV(OCF2A);
+  OCR2B = duty;
+  TIFR2 = _BV(OCF2B);
   if (TCNT2 < duty) {
     PORTB &= (uint8_t)~_BV(PORTB2);
   } else {
     PORTB |= _BV(PORTB2);
   }
-  TIMSK2 |= _BV(OCIE2A);
+  TIMSK2 |= _BV(OCIE2B);
 }
 
-ISR(TIMER2_COMPA_vect) {
+ISR(TIMER2_COMPB_vect) {
   PORTB |= _BV(PORTB2);
 }
 
@@ -46,7 +46,7 @@ static void write_led_brightness(uint8_t duty) {
   ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
     pwm_brightness = duty;
     if (duty == 0 || duty == UINT8_MAX) {
-      TIMSK2 = 0;
+      TIMSK2 &= (uint8_t)~(_BV(TOIE2) | _BV(OCIE2B));
       if (duty == 0) {
         PORTB |= _BV(PORTB2);
       } else {
@@ -54,7 +54,7 @@ static void write_led_brightness(uint8_t duty) {
       }
     } else if (!(TIMSK2 & _BV(TOIE2))) {
       TIFR2 = _BV(TOV2);
-      TIMSK2 = _BV(TOIE2);
+      TIMSK2 |= _BV(TOIE2);
     }
   }
 }

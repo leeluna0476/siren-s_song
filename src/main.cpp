@@ -5,6 +5,7 @@
 #include "note_ring.hpp"
 #include "proximity_led.hpp"
 #include "resonance_led.hpp"
+#include "servo_sweep.hpp"
 
 void setup(void) {
   setup_instrument();
@@ -12,6 +13,7 @@ void setup(void) {
   setup_resonance_led();
   setup_note_ring();
   setup_proximity_led();
+  setup_servo_sweep();
 }
 
 void loop(void) {

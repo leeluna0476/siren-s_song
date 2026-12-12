@@ -3,6 +3,8 @@
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
 
+#include "servo_sweep.hpp"
+
 static const uint8_t LED_NO = 16;
 static const uint8_t NEO_PIN = 12;
 static const uint8_t NOTES_PER_GROUP = 3;
@@ -33,6 +35,7 @@ struct pixel_state {
 
 static struct pixel_state pixels[PITCH_CLASS_COUNT];
 static pitch_class_t last_pitch_class = NO_PITCH;
+static bool output_pending;
 
 static uint8_t note_pixel_index(uint8_t pitch_index) {
   // Skip one physical pixel after each group of three notes.
@@ -71,7 +74,9 @@ void update_note_ring(pitch_class_t pitch_class) {
     }
   }
 
-  if (changed) {
+  output_pending |= changed;
+  if (output_pending && servo_has_time(1000)) {
     ring.show();
+    output_pending = false;
   }
 }

@@ -7,7 +7,6 @@
 메인 루프는 최종 출력 주파수를 부저에 전달한 뒤, 그 주파수가 0이 아닌지와 A2의 ADC 값을 LED 로직에 전달한다. 주파수가 0이면 무음, 그 외에는 연주 중으로 판정한다. [메인 루프](src/main.cpp)
 
 ```cpp
-play_buzzer(output_frequency_hz);
 update_resonance_led(output_frequency_hz != 0, instrument.pedal_raw);
 ```
 
@@ -85,18 +84,20 @@ write_led_brightness(brightness / 256U);
 
 ## 4. 타이머와 PWM 설정
 
-D9는 Timer1의 `OC1A`, D10은 Timer1의 `OC1B` 핀이다. 현재 펌웨어에서 Timer1은 부저 음정을 생성한다. LED는 Timer2의 인터럽트에서 D10의 `PORTB2` 비트를 직접 바꾸어 소프트웨어 PWM을 생성한다. [부저 설정](src/buzz.cpp) · [LED 설정](src/resonance_led.cpp) · [ATmega328P 데이터시트, Timer1 CTC와 Timer2 Normal 모드](https://docs.arduino.cc/resources/datasheets/ATmega328P-datasheet.pdf)
+LED는 Timer2의 인터럽트에서 D10의 `PORTB2` 비트를 직접 바꾸어 소프트웨어 PWM을 생성한다. [LED 설정](src/resonance_led.cpp) · [ATmega328P 데이터시트, Timer2 Normal 모드](https://docs.arduino.cc/resources/datasheets/ATmega328P-datasheet.pdf)
 
-| 항목 | D9 부저 | D10 LED |
-| --- | --- | --- |
-| 사용 타이머 | 16비트 Timer1 | 8비트 Timer2 |
-| 파형 생성 모드 | **CTC, 모드 4**. `WGM13:0 = 0100` | **Normal, 모드 0**. `WGM22:0 = 000` |
-| 제어 레지스터 | `TCCR1A = _BV(COM1A0)`, `TCCR1B = _BV(WGM12) \| clock_select` | `TCCR2A = 0`, `TCCR2B = _BV(CS22) \| _BV(CS21)` |
-| 분주 | 음정의 비교값이 16비트에 들어가는 첫 분주값 선택 | `CS22:0 = 110`, 256분주 |
-| 카운터 상한 `TOP` | `OCR1A`. 음정에 따라 변경한다. | `0xFF`(255). `TCNT2`가 0부터 255까지 센 뒤 0으로 돌아간다. |
-| 비교 일치의 역할 | `TCNT1 == OCR1A`에서 D9를 하드웨어로 토글하고 카운트를 다시 시작한다. | `TCNT2 == OCR2A`에서 비교 A 인터럽트가 D10을 `HIGH`로 전환한다. 카운터는 계속 증가한다. |
-| 출력 주파수 | `16 MHz / (2 × 분주값 × (OCR1A + 1))` | PWM이 동작할 때 `16 MHz / (256 × 256)`, 약 **244.14Hz** |
-| 출력 제어 | `COM1A1:0 = 01`로 `OC1A`를 비교 일치마다 토글한다. | Timer2의 하드웨어 비교 출력은 분리한 상태다. 인터럽트에서 D10 GPIO를 직접 제어한다. |
+| 항목 | D10 LED |
+| --- | --- |
+| 사용 타이머 | 8비트 Timer2 |
+| 파형 생성 모드 | **Normal, 모드 0**. `WGM22:0 = 000` |
+| 제어 레지스터 | `COM2B1:0 = 00`, `TCCR2B = _BV(CS22) \| _BV(CS21)` |
+| 분주 | `CS22:0 = 110`, 256분주 |
+| 카운터 상한 `TOP` | `0xFF`(255). `TCNT2`가 0부터 255까지 센 뒤 0으로 돌아간다. |
+| 비교 일치의 역할 | `TCNT2 == OCR2B`에서 비교 B 인터럽트가 D10을 `HIGH`로 전환한다. 카운터는 계속 증가한다. |
+| 출력 주파수 | PWM이 동작할 때 `16 MHz / (256 × 256)`, 약 **244.14Hz** |
+| 출력 제어 | Timer2의 OC2B 하드웨어 출력은 분리한 상태다. 인터럽트에서 D10 GPIO를 직접 제어한다. |
+
+서보는 Timer2 비교 A와 `COM2A1:0`을 사용한다. LED는 비교 B와 오버플로를 사용하며, 밝기를 바꿀 때 서보의 `OCIE2A` 비트를 보존한다. Timer2 초기화는 LED 초기화 후 서보 초기화 순서로 수행한다. [서보 코드](src/servo_sweep.cpp)
 
 ### Timer2 초기화와 인터럽트
 
@@ -116,35 +117,35 @@ TCCR2B = _BV(CS22) | _BV(CS21);  // Prescaler 256, about 244 Hz per PWM cycle.
 | 레지스터 또는 이벤트 | 코드에서 하는 일 |
 | --- | --- |
 | `TIMSK2 / TOIE2` | 중간 밝기에서 오버플로 인터럽트를 활성화한다. 이전 오버플로 플래그 `TOV2`는 먼저 지운다. |
-| `TIMER2_OVF_vect` | 새 주기에 사용할 밝기값을 `OCR2A`에 복사한다. `TCNT2`가 아직 비교값에 도달하지 않았으면 D10을 `LOW`로 내려 LED를 켠다. |
-| `TIFR2 / OCF2A` | 오버플로 ISR에서 이전 비교 일치 플래그를 지운다. |
-| `TIMSK2 / OCIE2A` | 비교 A 인터럽트를 활성화한다. |
-| `TIMER2_COMPA_vect` | 비교 일치 시 D10을 `HIGH`로 올려 해당 주기의 LED 점등을 끝낸다. |
-| `TIMSK2 = 0` | 밝기가 0 또는 255일 때 두 인터럽트를 끄고 D10을 즉시 고정 레벨로 설정한다. Timer2 카운터는 계속 동작한다. |
+| `TIMER2_OVF_vect` | 새 주기에 사용할 밝기값을 `OCR2B`에 복사한다. `TCNT2`가 아직 비교값에 도달하지 않았으면 D10을 `LOW`로 내려 LED를 켠다. |
+| `TIFR2 / OCF2B` | 오버플로 ISR에서 이전 비교 일치 플래그를 지운다. |
+| `TIMSK2 / OCIE2B` | 비교 B 인터럽트를 활성화한다. |
+| `TIMER2_COMPB_vect` | 비교 일치 시 D10을 `HIGH`로 올려 해당 주기의 LED 점등을 끝낸다. |
+| `TIMSK2 &= ~(_BV(TOIE2) \| _BV(OCIE2B))` | 밝기가 0 또는 255일 때 LED의 두 인터럽트만 끄고 D10을 즉시 고정 레벨로 설정한다. Timer2 카운터는 계속 동작한다. |
 
 오버플로 ISR이 늦게 실행돼 이미 비교값에 도달했다면 해당 주기에는 D10을 `HIGH`로 유지한다. 소프트웨어 PWM의 에지 시점에는 인터럽트 처리 지연이 반영된다. [PWM 인터럽트 코드](src/resonance_led.cpp)
 
 ```cpp
 ISR(TIMER2_OVF_vect) {
   const uint8_t duty = pwm_brightness;
-  OCR2A = duty;
-  TIFR2 = _BV(OCF2A);
+  OCR2B = duty;
+  TIFR2 = _BV(OCF2B);
   if (TCNT2 < duty) {
     PORTB &= (uint8_t)~_BV(PORTB2);
   } else {
     PORTB |= _BV(PORTB2);
   }
-  TIMSK2 |= _BV(OCIE2A);
+  TIMSK2 |= _BV(OCIE2B);
 }
 
-ISR(TIMER2_COMPA_vect) {
+ISR(TIMER2_COMPB_vect) {
   PORTB |= _BV(PORTB2);
 }
 ```
 
 ## 5. 밝기 변화가 PWM에 반영되는 예
 
-Timer2 한 틱은 16µs이고 한 주기는 4.096ms다. 밝기값 1~254에서는 `OCR2A`가 점등 구간의 끝을 정한다. 인터럽트 지연을 제외하면 `LOW` 시간은 대략 `duty × 16µs`이고, LED 점등 비율은 `duty / 256`이다. 값이 줄어들면 비교 일치가 한 주기 안에서 더 일찍 발생해 `LOW` 구간이 짧아진다. 주기의 길이는 계속 4.096ms다.
+Timer2 한 틱은 16µs이고 한 주기는 4.096ms다. 밝기값 1~254에서는 `OCR2B`가 점등 구간의 끝을 정한다. 인터럽트 지연을 제외하면 `LOW` 시간은 대략 `duty × 16µs`이고, LED 점등 비율은 `duty / 256`이다. 값이 줄어들면 비교 일치가 한 주기 안에서 더 일찍 발생해 `LOW` 구간이 짧아진다. 주기의 길이는 계속 4.096ms다.
 
 | 논리 밝기 `duty` | D10의 `LOW` 구간 | LED 점등 비율 |
 | ---: | --- | ---: |
@@ -167,7 +168,7 @@ Timer2 한 틱은 16µs이고 한 주기는 4.096ms다. 밝기값 1~254에서는
 ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
   pwm_brightness = duty;
   if (duty == 0 || duty == UINT8_MAX) {
-    TIMSK2 = 0;
+    TIMSK2 &= (uint8_t)~(_BV(TOIE2) | _BV(OCIE2B));
     if (duty == 0) {
       PORTB |= _BV(PORTB2);
     } else {
@@ -175,7 +176,7 @@ ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
     }
   } else if (!(TIMSK2 & _BV(TOIE2))) {
     TIFR2 = _BV(TOV2);
-    TIMSK2 = _BV(TOIE2);
+    TIMSK2 |= _BV(TOIE2);
   }
 }
 ```
