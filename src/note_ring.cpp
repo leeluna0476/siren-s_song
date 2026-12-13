@@ -3,6 +3,7 @@
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
 
+#include "proximity_led.hpp"
 #include "servo_sweep.hpp"
 
 static const uint8_t LED_NO = 16;
@@ -75,7 +76,8 @@ void update_note_ring(pitch_class_t pitch_class) {
   }
 
   output_pending |= changed;
-  if (output_pending && servo_has_time(1000)) {
+  // The NeoPixel write masks interrupts, including the echo capture interrupt.
+  if (output_pending && !proximity_echo_pending() && servo_has_time(1000)) {
     ring.show();
     output_pending = false;
   }

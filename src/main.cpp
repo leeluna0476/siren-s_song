@@ -5,6 +5,7 @@
 #include "note_ring.hpp"
 #include "proximity_led.hpp"
 #include "resonance_led.hpp"
+#include "serial_protocol.hpp"
 #include "servo_sweep.hpp"
 
 void setup(void) {
@@ -14,10 +15,12 @@ void setup(void) {
   setup_note_ring();
   setup_proximity_led();
   setup_servo_sweep();
+  setup_serial_protocol();
 }
 
 void loop(void) {
   update_proximity_led();
+  update_serial_protocol();
   update_instrument_toggles();
   const instrument_state_t instrument = read_instrument();
   const uint16_t output_frequency_hz =

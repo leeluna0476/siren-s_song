@@ -19,17 +19,17 @@ static volatile uint8_t matches_remaining;
 static volatile uint8_t last_compare_tick;
 static volatile bool pulse_high;
 static volatile bool low_cycle_ready;
+static volatile uint16_t target_pulse_us;
 static uint8_t frame_index;
 static uint8_t pulse_ticks;
 
-static uint8_t pulse_for_frame(uint8_t frame) {
+static uint16_t pulse_us_for_frame(uint8_t frame) {
   const uint16_t endpoints[] = {
       CENTER_PULSE_US, MIN_PULSE_US, CENTER_PULSE_US, MAX_PULSE_US, CENTER_PULSE_US};
   const uint8_t segment = frame / FRAMES_PER_SEGMENT;
   const uint8_t progress = frame % FRAMES_PER_SEGMENT;
   const int16_t change = (int16_t)endpoints[segment + 1] - endpoints[segment];
-  const uint16_t pulse_us = endpoints[segment] + change * progress / FRAMES_PER_SEGMENT;
-  return (pulse_us + TICK_US / 2) / TICK_US;
+  return endpoints[segment] + change * progress / FRAMES_PER_SEGMENT;
 }
 
 static void schedule_edge(uint16_t ticks, uint8_t output_mode) {
@@ -55,7 +55,9 @@ ISR(TIMER2_COMPA_vect) {
   pulse_high = !pulse_high;
   low_cycle_ready = false;
   if (pulse_high) {
-    pulse_ticks = pulse_for_frame(frame_index);
+    const uint16_t pulse_us = pulse_us_for_frame(frame_index);
+    target_pulse_us = pulse_us;
+    pulse_ticks = (pulse_us + TICK_US / 2) / TICK_US;
     frame_index = (frame_index + 1) % FRAMES_PER_SWEEP;
     schedule_edge(pulse_ticks, COMPARE_CLEAR);
   } else {
@@ -74,6 +76,7 @@ void setup_servo_sweep(void) {
     TCNT2 = 0;
     OCR2A = 16;          // First center pulse starts after 256 us.
     frame_index = 0;
+    target_pulse_us = CENTER_PULSE_US;
     pulse_high = false;
     low_cycle_ready = false;
     matches_remaining = 1;
@@ -82,6 +85,15 @@ void setup_servo_sweep(void) {
     TIMSK2 |= _BV(OCIE2A);
     TCCR2B = _BV(CS22) | _BV(CS21);  // Normal mode, prescaler 256.
   }
+}
+
+uint16_t servo_target_angle_tenths(void) {
+  uint16_t pulse_us;
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    pulse_us = target_pulse_us;
+  }
+  // The 1000 us span corresponds to 1800 tenths of a degree.
+  return (pulse_us - MIN_PULSE_US) * 9 / 5;
 }
 
 bool servo_has_time(uint16_t duration_us) {

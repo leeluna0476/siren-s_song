@@ -6,6 +6,7 @@
 #include <math.h>
 #include <util/atomic.h>
 
+#include "proximity_led.hpp"
 #include "servo_sweep.hpp"
 
 #define PEDAL_PIN A2
@@ -96,7 +97,9 @@ static DHT humidity_sensor(HUMIDITY_PIN, DHT22);
 static unsigned long last_humidity_sample_ms;
 
 ISR(PCINT1_vect) {
-  const uint8_t now = PINC & TOGGLE_PIN_MASK;
+  const uint8_t pins = PINC;
+  capture_proximity_echo(pins & _BV(PC1));
+  const uint8_t now = pins & TOGGLE_PIN_MASK;
   const uint8_t falling_edges = prev_pinc & (uint8_t)~now;
   prev_pinc = now;
 
@@ -159,7 +162,9 @@ static float read_humidity_delta_pp(void) {
 
   const unsigned long now = millis();
   // A normal DHT22 transaction takes about 7 ms including its start signal.
-  if (now - last_humidity_sample_ms < HUMIDITY_SAMPLE_INTERVAL_MS || !servo_has_time(10000)) {
+  // Its interrupt mask would hide ultrasonic echo edges.
+  if (now - last_humidity_sample_ms < HUMIDITY_SAMPLE_INTERVAL_MS || proximity_echo_pending() ||
+      !servo_has_time(10000)) {
     return delta_pp;
   }
   last_humidity_sample_ms = now;
