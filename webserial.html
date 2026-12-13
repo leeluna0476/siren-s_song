@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>세이렌의 노래 · 센서 모니터</title>
+  <style>
+    :root {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+      --ink: #172c37;
+      --muted: #50646c;
+      --line: #d8e3e1;
+      --paper: #f1f6f4;
+      --white: #fff;
+      --teal: #126d62;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    h1, h2, p { margin: 0; }
+    button { font: inherit; cursor: pointer; }
+    button:disabled { cursor: default; opacity: .55; }
+    button:focus-visible, [tabindex]:focus-visible { outline: 3px solid #268b79; outline-offset: 4px; }
+
+    .shell { width: min(1250px, calc(100% - 64px)); margin-inline: auto; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; min-height: 70px; gap: 16px; }
+    .masthead-wrap { background: #f9fcfa; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 16px; font-weight: 750; letter-spacing: -.02em; }
+    .brand-mark { display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: 34px; height: 34px; border-radius: 10px; background: #153b3a; }
+    .brand-mark i { background: #a9e9cf; width: 2px; height: 8px; border-radius: 2px; }
+    .brand-mark i:nth-child(2), .brand-mark i:nth-child(4) { height: 13px; }
+    .brand-mark i:nth-child(3) { height: 19px; }
+    .hardware { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
+
+    main { padding-block: 35px 46px; }
+    .intro { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 20px; }
+    h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.15; letter-spacing: -.065em; }
+    .connection-state { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; font-weight: 700; padding-bottom: 4px; }
+    .connection-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #71828c; }
+    .connection-state[data-phase="ready"]::before { background: #168065; box-shadow: 0 0 0 4px #d5eee4; }
+    .connection-state:is([data-phase="opening"], [data-phase="syncing"], [data-phase="closing"])::before { background: #a66a15; }
+    .connection-state[data-phase="error"]::before { background: #bf404a; }
+
+    .controls { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 13px 16px; margin-bottom: 18px; background: var(--white); border: 1px solid var(--line); border-radius: 16px; }
+    .connection-controls { display: flex; align-items: center; gap: 13px; }
+    .connection-message { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; white-space: nowrap; min-height: 39px; padding: 7px 13px; border: 1px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 750; }
+    .primary { min-width: 96px; background: #184b45; color: #fff; }
+    .primary:hover:not(:disabled) { background: #103c36; }
+    .secondary { border-color: var(--line); background: #fff; color: var(--ink); }
+    .secondary:hover:not(:disabled) { background: #eef5f2; }
+    .toggle { min-width: 150px; }
+    .switch-track { width: 29px; height: 16px; position: relative; border-radius: 12px; background: #c6d6d2; }
+    .switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
+    .toggle[aria-checked="true"] .switch-track { background: var(--teal); }
+    .toggle[aria-checked="true"] .switch-track::after { transform: translateX(13px); }
+
+    .dashboard { display: grid; grid-template-columns: 1.04fr 1fr; gap: 18px; }
+    .card { border: 1px solid var(--line); background: var(--white); border-radius: 19px; min-width: 0; }
+    .charts { display: grid; gap: 12px; }
+    .chart { padding: 16px 18px 8px; }
+    .card-top { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+    h2 { font-size: 16px; line-height: 1.4; letter-spacing: -.025em; }
+    .number { color: var(--ink); font: 600 24px/1.1 var(--mono); letter-spacing: -.06em; white-space: nowrap; }
+    .number small { font-size: 13px; letter-spacing: 0; color: var(--muted); }
+    .plot { width: 100%; height: 135px; display: block; margin-top: 7px; }
+    .sweep-card { display: flex; flex-direction: column; padding: 19px 21px 14px; background: radial-gradient(ellipse at 56% 38%, #183f42 0, #112e35 56%, #0e262e 100%); color: #eefaf6; border-color: #213e44; }
+    .sweep-readout { margin-top: 8px; color: #b7f4dc; font: 550 34px/1.08 var(--mono); letter-spacing: -.065em; }
+    .sweep-readout small { font-size: 19px; color: #c0e5da; margin-left: 2px; }
+    .sweep-caption { margin-top: 5px; font-size: 12px; color: #b9cdcd; }
+    .sweep-view { width: 100%; height: 243px; margin-top: auto; display: block; }
+    .sweep-footer { display: flex; align-items: center; gap: 9px; padding-top: 12px; border-top: 1px solid #335258; min-height: 33px; font-size: 12px; color: #c7dad8; }
+    .sweep-footer::before { content: ""; flex: 0 0 6px; height: 6px; background: #85b6ae; border-radius: 50%; }
+
+    .approval { position: fixed; z-index: 3; top: 18px; right: max(18px, calc((100% - 1250px) / 2)); width: min(390px, calc(100% - 36px)); padding: 17px; background: #fff; border: 1px solid #a5c4bd; border-radius: 16px; box-shadow: 0 16px 44px #112e3540; }
+    .approval-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .approval h2 { font-size: 21px; }
+    .approval-time { color: #25574d; font: 700 15px var(--mono); }
+    .approval-detail { color: var(--muted); font-size: 13px; margin: 7px 0 12px; }
+    .approval-progress { width: 100%; height: 5px; margin: 0 0 12px; appearance: none; border: 0; border-radius: 5px; overflow: hidden; background: #e5efeb; }
+    .approval-progress::-webkit-progress-bar { background: #e5efeb; }
+    .approval-progress::-webkit-progress-value { background: #218369; }
+    .approval-progress::-moz-progress-bar { background: #218369; }
+    .approval-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .approval-actions .button { font: 750 19px var(--mono); color: #fff; min-height: 46px; }
+    .approve { background: #18734f; }
+    .approve:hover:not(:disabled) { background: #0f5940; }
+    .deny { background: #b72f3c; }
+    .deny:hover:not(:disabled) { background: #982734; }
+
+    .packets { margin-top: 18px; }
+    .packets-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 16px; }
+    .packet-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    .packet-count { color: var(--muted); font-size: 12px; }
+    .paging { display: flex; gap: 5px; }
+    .paging .button { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+    .table-wrap { overflow: auto; max-height: 335px; border-top: 1px solid var(--line); border-radius: 0 0 19px 19px; }
+    table { width: 100%; min-width: 715px; table-layout: fixed; border-collapse: separate; border-spacing: 0; color: var(--ink); font-size: 12px; }
+    th { position: sticky; z-index: 1; top: 0; background: #eaf3ef; color: #34545a; text-align: left; font-weight: 750; }
+    th, td { padding: 9px 12px; vertical-align: top; }
+    th:first-child, td:first-child { padding-left: 16px; }
+    td { border-top: 1px solid #e6efeb; }
+    th:nth-child(1) { width: 112px; }
+    th:nth-child(2) { width: 120px; }
+    th:nth-child(4) { width: 164px; }
+    th:nth-child(5) { width: 125px; }
+    td:first-child, td:nth-child(2), .latency { white-space: nowrap; }
+    td:first-child, .latency, code { font-family: var(--mono); }
+    td:nth-child(4) { overflow-wrap: anywhere; }
+    code { color: #233c44; display: block; overflow-wrap: anywhere; }
+    .fields { color: var(--muted); padding-top: 3px; line-height: 1.4; overflow-wrap: anywhere; }
+    .packet-empty { padding: 20px 16px; font-size: 13px; color: var(--muted); }
+    .direction { font-weight: 700; }
+    .sent { color: #3b5075; }
+    .received { color: #176854; }
+    .ignored { color: #8d4219; }
+    .latency span { display: block; }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+    @media (max-width: 770px) {
+      .shell { width: calc(100% - 34px); }
+      .masthead { min-height: 60px; }
+      main { padding-block: 25px 30px; }
+      .dashboard { grid-template-columns: 1fr; gap: 12px; }
+      .sweep-view { height: 225px; }
+      .packets { margin-top: 12px; }
+    }
+    @media (max-width: 480px) {
+      .intro { align-items: start; flex-direction: column; gap: 10px; }
+      .controls { align-items: start; flex-direction: column; }
+      .connection-controls { align-items: start; }
+      .sweep-card { padding-inline: 15px; }
+      .chart { padding-inline: 14px; }
+      .packets-top { align-items: start; }
+      .packet-heading { gap: 3px; }
+      .hardware { font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead-wrap">
+    <div class="shell masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        세이렌의 노래
+      </div>
+      <span class="hardware">Arduino Uno · 9600 baud</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <h1>센서 모니터</h1>
+      <span id="connection-state" class="connection-state" data-phase="idle">연결 안 됨</span>
+    </div>
+    <section class="controls" aria-label="시리얼 연결 및 로그 설정">
+      <div class="connection-controls">
+        <button type="button" id="connect" class="button primary">USB 연결</button>
+        <p id="connection-message" class="connection-message" role="status">Arduino를 USB로 연결하고 시리얼 포트를 선택하세요.</p>
+      </div>
+      <button type="button" id="toggle" class="button secondary toggle" role="switch" aria-label="센서 로그" aria-checked="false" disabled>
+        <span class="switch-track" aria-hidden="true"></span><span id="toggle-label">센서 로그 꺼짐</span>
+      </button>
+    </section>
+
+    <section id="approval" class="approval" aria-labelledby="approval-title" hidden>
+      <div class="approval-title">
+        <h2 id="approval-title">가동하시겠습니까?</h2>
+        <span id="approval-time" class="approval-time" aria-hidden="true"></span>
+      </div>
+      <p id="approval-detail" class="approval-detail"></p>
+      <progress id="approval-progress" class="approval-progress" max="5000" aria-label="승인 남은 시간"></progress>
+      <div class="approval-actions">
+        <button type="button" id="approve" class="button approve" aria-label="O 승인" aria-describedby="approval-detail">O</button>
+        <button type="button" id="deny" class="button deny" aria-label="X 거절" aria-describedby="approval-detail">X</button>
+      </div>
+    </section>
+
+    <div class="dashboard">
+      <section class="card sweep-card" aria-labelledby="sweep-title">
+        <div>
+          <h2 id="sweep-title">서보 암</h2>
+          <p class="sweep-readout"><span id="sweep-value">—</span><small>°</small></p>
+          <p class="sweep-caption">초음파 센서 장착 방향 · 목표 각도</p>
+        </div>
+        <canvas id="sweep" class="sweep-view" role="img" aria-label="초음파 센서가 달린 서보 암의 회전도"></canvas>
+        <p id="proximity-status" class="sweep-footer" role="status">Arduino 연결 후 근접 요청을 확인할 수 있습니다.</p>
+      </section>
+
+      <div class="charts">
+        <section class="card chart" aria-labelledby="angle-title">
+          <div class="card-top">
+            <h2 id="angle-title">서보 목표 각도</h2>
+            <p class="number"><span id="angle-value">—</span> <small>°</small></p>
+          </div>
+          <canvas id="angle-plot" class="plot" role="img" aria-label="시간에 따른 서보 목표 각도 그래프"></canvas>
+        </section>
+        <section class="card chart" aria-labelledby="distance-title">
+          <div class="card-top">
+            <h2 id="distance-title">초음파 거리</h2>
+            <p class="number"><span id="distance-value">—</span> <small>cm</small></p>
+          </div>
+          <canvas id="distance-plot" class="plot" role="img" aria-label="시간에 따른 초음파 거리 그래프"></canvas>
+        </section>
+      </div>
+    </div>
+
+    <section class="card packets" aria-labelledby="packets-title">
+      <div class="packets-top">
+        <div class="packet-heading">
+          <h2 id="packets-title">패킷 로그</h2>
+          <span id="packet-count" class="packet-count">0건</span>
+        </div>
+        <div class="paging" aria-label="패킷 로그 페이지">
+          <button type="button" class="button secondary" id="older" disabled>이전</button>
+          <button type="button" class="button secondary" id="newer" disabled>다음</button>
+          <button type="button" class="button secondary" id="latest" disabled>최신</button>
+        </div>
+      </div>
+      <div id="packet-window" class="table-wrap" role="region" aria-label="패킷 상세 기록" tabindex="0">
+        <p id="packet-empty" class="packet-empty">연결하면 송수신 패킷이 여기에 표시됩니다.</p>
+        <table id="packet-table" hidden>
+          <thead><tr><th scope="col">시각</th><th scope="col">전송 방향</th><th scope="col">원문 / 필드</th><th scope="col">결과</th><th scope="col">경과</th></tr></thead>
+          <tbody id="packet-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const UINT32_MAX = 0xffffffff;
+    const MAX_FRAME_BYTES = 64;
+    const ACK_WAIT_MS = 750;
+    const MAX_ATTEMPTS = 4;
+    const APPROVAL_MS = 5000;
+    const PLOT_WINDOW_MS = 12000;
+    const PACKET_PAGE_SIZE = 30;
+    const encoder = new TextEncoder();
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    let phase = "idle";
+    let link = null;
+    let sid = null;
+    let nextLogId = 1;
+    let logging = false;
+    let pendingLog = null;
+    let streamId = null;
+    let approval = null;
+    let lastProximityId = 0;
+    const requests = new Map();
+
+    const samples = [];
+    let lastStamp = null;
+    let elapsed = 0;
+    let armFrom = 90;
+    let armTo = 90;
+    let armStart = 0;
+    let chartFrame = 0;
+
+    const packets = [];
+    let packetPage = 0;
+    let followLog = true;
+    let packetFrame = 0;
+
+    function crc16(body) {
+      let crc = 0xffff;
+      for (let i = 0; i < body.length; i++) {
+        crc ^= body.charCodeAt(i) << 8;
+        for (let bit = 0; bit < 8; bit++) {
+          crc = ((crc << 1) ^ (crc & 0x8000 ? 0x1021 : 0)) & 0xffff;
+        }
+      }
+      return crc.toString(16).toUpperCase().padStart(4, "0");
+    }
+
+    function makeFrame(session, type, id, fields) {
+      const body = ["V1", session, type, id, ...fields].join(",");
+      return body + "*" + crc16(body);
+    }
+
+    function uint32(text) {
+      return /^(0|[1-9][0-9]{0,9})$/.test(text ?? "") && Number(text) <= UINT32_MAX;
+    }
+
+    function decimal(text, max) {
+      return /^(0|[1-9][0-9]{0,2})\.[0-9]$/.test(text ?? "") && Number(text) <= max;
+    }
+
+    function decodeFrame(raw, overflow) {
+      if (overflow || raw.length > MAX_FRAME_BYTES) return { error: "길이 초과" };
+      const match = /^([\x21-\x29\x2B-\x7E]+)\*([0-9A-F]{4})$/.exec(raw);
+      if (!match || match[0].length !== raw.length) return { error: "프레임 형식 오류" };
+      const [, body, checksum] = match;
+      if (crc16(body) !== checksum) return { error: "CRC 불일치" };
+      const [version, session, type, id, ...fields] = body.split(",");
+      if (version !== "V1") return { error: "지원하지 않는 버전" };
+      if (!/^[0-9A-F]{8}$/.test(session) || session === "00000000" || !uint32(id)) {
+        return { error: "세션 또는 ID 형식 오류" };
+      }
+
+      const packet = { session, type, id: Number(id), fields };
+      const [first, second, third] = fields;
+      switch (type) {
+        case "ACK":
+          if ((id === "0" && fields.length === 1 && first === "HELLO") ||
+              (id !== "0" && fields.length === 2 &&
+                ((first === "LOG_SET" && ["ON", "OFF"].includes(second)) ||
+                 (first === "PROX_DEC" && ["O", "X"].includes(second))))) return packet;
+          break;
+        case "DATA":
+          if (id !== "0" && fields.length === 3 && uint32(first) && decimal(second, 180) &&
+              (third === "NA" || decimal(third, 400))) return packet;
+          break;
+        case "PROX_REQ":
+          if (id !== "0" && fields.length === 1 && decimal(first, 50)) return packet;
+          break;
+        case "PROX_CLOSE":
+          if (id !== "0" && fields.length === 1 && first === "EXPIRED") return packet;
+          break;
+        default:
+          return { ...packet, error: "수신 방향 또는 패킷 종류 오류" };
+      }
+      return { ...packet, error: "패킷 필드 오류" };
+    }
+
+    function describe(packet) {
+      if (!packet?.type) return "";
+      const [first, second, third] = packet.fields;
+      const head = `${packet.type} · sid=${packet.session} · id=${packet.id}`;
+      switch (packet.type) {
+        case "DATA": return `${head} · sample_ms=${first} · angle_deg=${second}° · distance_cm=${third === "NA" ? "NA" : third + " cm"}`;
+        case "PROX_REQ": return `${head} · distance_cm=${first} cm`;
+        case "ACK": return `${head} · 요청=${first}${second ? " · 값=" + second : ""}`;
+        case "LOG_SET":
+        case "PROX_DEC":
+        case "PROX_CLOSE": return `${head} · 값=${first}`;
+        default: return head;
+      }
+    }
+
+    function logPacket(direction, raw, packet, result, durations = [], ignored = false) {
+      packets.push({ time: new Date(), direction, raw, details: describe(packet), result, durations, ignored });
+      schedulePackets();
+    }
+
+    function schedulePackets() {
+      if (!packetFrame) packetFrame = requestAnimationFrame(renderPackets);
+    }
+
+    function renderPackets() {
+      packetFrame = 0;
+      const lastPage = Math.max(0, Math.ceil(packets.length / PACKET_PAGE_SIZE) - 1);
+      if (followLog) packetPage = lastPage;
+      const start = packetPage * PACKET_PAGE_SIZE;
+      const visible = packets.slice(start, start + PACKET_PAGE_SIZE);
+      $("packet-count").textContent = packets.length
+        ? `${packets.length.toLocaleString("ko-KR")}건 · ${start + 1}–${start + visible.length}`
+        : "0건";
+      $("older").disabled = packetPage === 0;
+      $("newer").disabled = packetPage === lastPage;
+      $("latest").disabled = followLog;
+      $("packet-empty").hidden = packets.length > 0;
+      $("packet-table").hidden = packets.length === 0;
+      const pane = $("packet-window");
+      const oldTop = pane.scrollTop;
+      const rows = document.createDocumentFragment();
+      for (const entry of visible) {
+        const row = document.createElement("tr");
+        const stamp = entry.time.toTimeString().slice(0, 8) + "." +
+          String(entry.time.getMilliseconds()).padStart(3, "0");
+        row.insertCell().textContent = stamp;
+        const direction = row.insertCell();
+        direction.className = "direction " + (entry.direction === "tx" ? "sent" : "received");
+        direction.textContent = { tx: "PC → Arduino", rx: "Arduino → PC", local: "PC" }[entry.direction];
+        const data = row.insertCell();
+        const code = document.createElement("code");
+        code.textContent = entry.raw.replace(/[\x00-\x1F\x7F-\xFF]/g, (char) =>
+          "\\x" + char.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")) || "—";
+        data.append(code);
+        if (entry.details) {
+          const fields = document.createElement("div");
+          fields.className = "fields";
+          fields.textContent = entry.details;
+          data.append(fields);
+        }
+        const result = row.insertCell();
+        result.textContent = entry.result;
+        if (entry.ignored) result.className = "ignored";
+        const latency = row.insertCell();
+        latency.className = "latency";
+        if (!entry.durations.length) latency.textContent = "—";
+        for (const [label, duration] of entry.durations) {
+          const line = document.createElement("span");
+          line.textContent = `${label} ${duration.toFixed(1)} ms`;
+          latency.append(line);
+        }
+        rows.append(row);
+      }
+      $("packet-body").replaceChildren(rows);
+      pane.scrollTop = followLog ? pane.scrollHeight : oldTop;
+    }
+
+    function showPhase(next, message) {
+      phase = next;
+      const badge = $("connection-state");
+      badge.dataset.phase = next;
+      badge.textContent = {
+        idle: "연결 안 됨", opening: "포트 여는 중", syncing: "Arduino 확인 중",
+        ready: "USB 연결됨", closing: "연결 종료 중", error: "연결 실패",
+      }[next];
+      $("connection-message").textContent = message;
+      const button = $("connect");
+      button.textContent = link && next !== "closing" ? "연결 종료" : "USB 연결";
+      button.disabled = !navigator.serial || next === "opening" || next === "closing";
+      renderToggle();
+    }
+
+    function renderToggle() {
+      $("toggle").disabled = phase !== "ready" || pendingLog !== null;
+      $("toggle").setAttribute("aria-checked", String(logging));
+      $("toggle-label").textContent = pendingLog === "ON" ? "로그 켜는 중" :
+        pendingLog === "OFF" ? "로그 끄는 중" : logging ? "센서 로그 켜짐" : "센서 로그 꺼짐";
+    }
+
+    function scheduleCharts() {
+      if (!chartFrame) chartFrame = requestAnimationFrame(drawCharts);
+    }
+
+    function armAngle(now) {
+      const fraction = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (now - armStart) / 85));
+      return armFrom + (armTo - armFrom) * fraction;
+    }
+
+    function resetCharts() {
+      samples.length = 0;
+      lastStamp = null;
+      elapsed = 0;
+      armFrom = armTo = 90;
+      for (const id of ["sweep-value", "angle-value", "distance-value"]) $(id).textContent = "—";
+      $("distance-value").removeAttribute("title");
+      scheduleCharts();
+    }
+
+    function appendSample(packet, now) {
+      const [stamp, angle, distance] = packet.fields;
+      const absolute = Number(stamp);
+      if (lastStamp !== null) {
+        const delta = (absolute - lastStamp) >>> 0;
+        if (delta === 0 || delta > 0x7fffffff) return false;
+        elapsed += delta;
+      }
+      lastStamp = absolute;
+      const angleValue = Number(angle);
+      armFrom = samples.length ? armAngle(now) : angleValue;
+      armTo = angleValue;
+      armStart = now;
+      samples.push({ time: elapsed, angle: angleValue, distance: distance === "NA" ? null : Number(distance) });
+      while (samples.length > 1 && samples[1].time < elapsed - PLOT_WINDOW_MS) samples.shift();
+      $("sweep-value").textContent = angle;
+      $("angle-value").textContent = angle;
+      $("distance-value").textContent = distance === "NA" ? "—" : distance;
+      $("distance-value").title = distance === "NA" ? "ECHO 측정값 없음" : distance + " cm";
+      scheduleCharts();
+      return true;
+    }
+
+    function canvasContext(id) {
+      const canvas = $(id);
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const scale = window.devicePixelRatio || 1;
+      const pixelsWide = Math.round(width * scale);
+      const pixelsHigh = Math.round(height * scale);
+      if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+        canvas.width = pixelsWide;
+        canvas.height = pixelsHigh;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      return { ctx, width, height };
+    }
+
+    function drawPlot(id, key, max, color, unit) {
+      const { ctx, width, height } = canvasContext(id);
+      if (width < 85 || height < 60) return;
+      const left = 54;
+      const right = width - 10;
+      const top = 12;
+      const bottom = height - 23;
+      const start = Math.max(0, elapsed - PLOT_WINDOW_MS);
+      const x = (time) => left + (time - start) / PLOT_WINDOW_MS * (right - left);
+      const y = (value) => bottom - value / max * (bottom - top);
+
+      ctx.font = "11px ui-monospace, monospace";
+      ctx.fillStyle = "#587079";
+      ctx.strokeStyle = "#dce8e5";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "right";
+      ctx.beginPath();
+      for (let i = 0; i <= 4; i++) {
+        const value = max * i / 4;
+        const yy = y(value);
+        ctx.moveTo(left, yy);
+        ctx.lineTo(right, yy);
+        ctx.fillText(i === 4 ? value + unit : value, left - 7, yy);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 4; i++) {
+        const xx = x(start + PLOT_WINDOW_MS * i / 4);
+        ctx.moveTo(xx, top);
+        ctx.lineTo(xx, bottom);
+        ctx.textAlign = i === 0 ? "left" : i === 4 ? "right" : "center";
+        const seconds = (start + PLOT_WINDOW_MS * i / 4) / 1000;
+        ctx.fillText(seconds.toFixed(start === 0 ? 0 : 1) + "s", xx, bottom + 7);
+      }
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left - 3, top - 3, right - left + 6, bottom - top + 6);
+      ctx.clip();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      let previous = null;
+      let latest = null;
+      for (const point of samples) {
+        const value = point[key];
+        if (value === null) {
+          previous = null;
+          continue;
+        }
+        if (previous && point.time - previous.time <= 170) ctx.lineTo(x(point.time), y(value));
+        else ctx.moveTo(x(point.time), y(value));
+        previous = point;
+        latest = point;
+      }
+      ctx.stroke();
+      if (latest && latest === samples.at(-1)) {
+        ctx.beginPath();
+        ctx.arc(x(latest.time), y(latest[key]), 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (!samples.length) {
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#587079";
+        ctx.font = "12px system-ui, sans-serif";
+        ctx.fillText("센서 로그를 켜면 측정값이 표시됩니다", (left + right) / 2, (top + bottom) / 2);
+      }
+    }
+
+    function drawSweep(now) {
+      const { ctx, width, height } = canvasContext("sweep");
+      if (width < 130 || height < 85) return;
+      const center = width / 2;
+      const base = height - 22;
+      const radius = Math.min(width / 2 - 27, height - 42);
+      const available = samples.length > 0;
+      const angle = armAngle(now) * Math.PI / 180;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#426468";
+      ctx.beginPath();
+      for (let i = 1; i <= 4; i++) {
+        const r = radius * i / 4;
+        ctx.moveTo(center - r, base);
+        ctx.arc(center, base, r, Math.PI, Math.PI * 2);
+      }
+      ctx.stroke();
+
+      ctx.font = "11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#bdd1d0";
+      ctx.beginPath();
+      for (let degrees = 0; degrees <= 180; degrees += 45) {
+        const theta = degrees * Math.PI / 180;
+        const outer = radius + 15;
+        ctx.moveTo(center, base);
+        ctx.lineTo(center - Math.cos(theta) * radius, base - Math.sin(theta) * radius);
+        ctx.fillText(degrees + "°", center - Math.cos(theta) * outer, base - Math.sin(theta) * outer);
+      }
+      ctx.stroke();
+
+      const armLength = radius * .67;
+      ctx.save();
+      ctx.translate(center, base);
+      ctx.rotate(Math.PI + angle);
+      ctx.strokeStyle = available ? "#91e6c3" : "#739497";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(armLength, 0);
+      ctx.stroke();
+      const beam = ctx.createLinearGradient(armLength, 0, radius, 0);
+      beam.addColorStop(0, available ? "#7ee8b966" : "#b2ced027");
+      beam.addColorStop(1, "#7ee8b900");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(armLength + 6, -8);
+      ctx.lineTo(radius, -27);
+      ctx.lineTo(radius, 27);
+      ctx.lineTo(armLength + 6, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = available ? "#9cebc9" : "#8aa8a9";
+      ctx.fillRect(armLength - 9, -16, 18, 32);
+      ctx.fillStyle = "#234c4f";
+      for (const side of [-7, 7]) {
+        ctx.beginPath();
+        ctx.arc(armLength + 1, side, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = "#0f2c34";
+      ctx.strokeStyle = "#88afa9";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(center, base, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = available ? "#9cebc9" : "#88afa9";
+      ctx.beginPath();
+      ctx.arc(center, base, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawCharts(now) {
+      chartFrame = 0;
+      drawPlot("angle-plot", "angle", 180, "#147c69", "°");
+      drawPlot("distance-plot", "distance", 400, "#3269a4", " cm");
+      drawSweep(now);
+      if (armFrom !== armTo && now - armStart < 85 && !reduceMotion.matches) scheduleCharts();
+    }
+
+    function requestKey(type, id) {
+      return type + ":" + id;
+    }
+
+    function isWaiting(request) {
+      return link === request.link && !request.link.closing && request.session === sid &&
+        requests.get(request.key) === request;
+    }
+
+    function forget(request) {
+      clearTimeout(request.timer);
+      requests.delete(request.key);
+    }
+
+    function clearRequests() {
+      for (const request of requests.values()) clearTimeout(request.timer);
+      requests.clear();
+    }
+
+    function sendRequest(type, id, fields, onAck, onTimeout, prompt = null) {
+      const request = {
+        link, session: sid, type, id, fields, onAck, onTimeout, prompt,
+        key: requestKey(type, id), attempts: 0, firstSent: null, timer: 0,
+        raw: makeFrame(sid, type, id, fields),
+      };
+      requests.set(request.key, request);
+      sendAttempt(request);
+      return request;
+    }
+
+    function sendAttempt(request) {
+      const connection = request.link;
+      connection.writes = connection.writes.then(async () => {
+        if (!isWaiting(request)) return;
+        const now = performance.now();
+        if (request.prompt && now >= request.prompt.deadline) {
+          expireApproval(request.prompt, now);
+          return;
+        }
+
+        const durations = [];
+        if (request.firstSent === null) {
+          request.firstSent = now;
+          if (request.prompt) durations.push(["판단", now - request.prompt.receivedAt]);
+        }
+        request.attempts++;
+        const result = request.attempts > 1 ? `재전송 ${request.attempts - 1}/3` :
+          request.type === "PROX_DEC" ? (request.fields[0] === "O" ? "승인 전송" : "거절 전송") : "송신";
+        logPacket("tx", request.raw, request, result, durations);
+
+        const writing = connection.writer.write(encoder.encode(request.raw + "\n"));
+        request.timer = setTimeout(() => {
+          if (!isWaiting(request)) return;
+          if (request.attempts < MAX_ATTEMPTS) {
+            sendAttempt(request);
+          } else {
+            forget(request);
+            logPacket("local", request.raw, request, "확인 응답 시간 초과",
+              [["대기", performance.now() - request.firstSent]]);
+            request.onTimeout();
+          }
+        }, ACK_WAIT_MS);
+        await writing;
+      }).catch(() => {
+        if (link === connection && !connection.closing) {
+          void disconnect(connection, "error", "시리얼 전송이 중단되었습니다. 포트를 다시 연결하세요.");
+        }
+      });
+    }
+
+    function finishApproval(message) {
+      const previous = approval;
+      if (previous) {
+        clearTimeout(previous.timeout);
+        clearInterval(previous.clock);
+        if (previous.request && isWaiting(previous.request)) forget(previous.request);
+      }
+      approval = null;
+      $("approval").hidden = true;
+      $("approve").disabled = true;
+      $("deny").disabled = true;
+      if (message) $("proximity-status").textContent = message;
+    }
+
+    function expireApproval(prompt, now = performance.now()) {
+      if (approval !== prompt) return;
+      logPacket("local", "", prompt.packet, "PC 승인 대기 시간 초과", [["대기", now - prompt.receivedAt]]);
+      finishApproval("근접 승인 대기 시간이 만료되었습니다.");
+    }
+
+    function showApproval(packet, receivedAt) {
+      if (approval) finishApproval();
+      const prompt = {
+        packet, receivedAt, deadline: receivedAt + APPROVAL_MS,
+        request: null, clock: 0, timeout: 0,
+      };
+      approval = prompt;
+      $("approval").hidden = false;
+      $("approve").disabled = false;
+      $("deny").disabled = false;
+      $("approval-detail").textContent = `감지 거리 ${packet.fields[0]} cm · 승인하면 LED가 4초간 켜집니다.`;
+      $("proximity-status").textContent = `근접 감지 ${packet.fields[0]} cm · 응답 대기 중`;
+
+      const updateCountdown = () => {
+        const remaining = Math.max(0, prompt.deadline - performance.now());
+        $("approval-time").textContent = `${(Math.ceil(remaining / 100) / 10).toFixed(1)}초`;
+        $("approval-progress").value = remaining;
+      };
+      updateCountdown();
+      prompt.clock = setInterval(updateCountdown, 100);
+      prompt.timeout = setTimeout(() => expireApproval(prompt), Math.max(0, prompt.deadline - performance.now()));
+    }
+
+    function decide(decision) {
+      const prompt = approval;
+      if (phase !== "ready" || !prompt || prompt.request) return;
+      if (performance.now() >= prompt.deadline) {
+        expireApproval(prompt);
+        return;
+      }
+      $("approve").disabled = true;
+      $("deny").disabled = true;
+      $("approval-detail").textContent = "Arduino 처리 확인을 기다리는 중입니다.";
+      prompt.request = sendRequest("PROX_DEC", prompt.packet.id, [decision], () => {
+        finishApproval(decision === "O" ? "승인 확인 · LED 4초 점등" : "거절 확인");
+      }, () => {
+        finishApproval("근접 응답 처리 확인 시간 초과");
+      }, prompt);
+    }
+
+    function handleFrame(raw, overflow, now) {
+      const packet = decodeFrame(raw, overflow);
+      const ignore = (reason) => logPacket("rx", raw, packet, "무시 · " + reason, [], true);
+      if (packet.error) {
+        ignore(packet.error);
+        return;
+      }
+      if (packet.session !== sid) {
+        ignore("현재 세션과 다름");
+        return;
+      }
+      if (packet.type === "ACK") {
+        const [type, value] = packet.fields;
+        const request = requests.get(requestKey(type, packet.id));
+        if (!request || request.firstSent === null || request.fields[0] !== value) {
+          ignore("대기 중인 요청과 일치하지 않음");
+          return;
+        }
+        if (request.prompt && now >= request.prompt.deadline) {
+          expireApproval(request.prompt, now);
+          ignore("승인 대기 시간 만료");
+          return;
+        }
+        forget(request);
+        const result = type === "PROX_DEC" ? (value === "O" ? "승인 확인" : "거절 확인") : "확인";
+        logPacket("rx", raw, packet, result, [["왕복", now - request.firstSent]]);
+        request.onAck();
+        return;
+      }
+      if (phase !== "ready") {
+        ignore("연결 확인 대기 중");
+        return;
+      }
+      switch (packet.type) {
+        case "DATA":
+          if (streamId !== packet.id || !logging || pendingLog === "OFF") {
+            ignore("활성 로그 스트림과 일치하지 않음");
+          } else if (!appendSample(packet, now)) {
+            ignore("중복되거나 순서가 지난 샘플");
+          } else {
+            logPacket("rx", raw, packet, "측정 수신");
+          }
+          break;
+        case "PROX_REQ":
+          if (packet.id <= lastProximityId) {
+            ignore("중복되거나 이전 근접 요청");
+            break;
+          }
+          lastProximityId = packet.id;
+          logPacket("rx", raw, packet, "승인 요청");
+          showApproval(packet, now);
+          break;
+        case "PROX_CLOSE":
+          if (approval?.packet.id !== packet.id) {
+            ignore("대기 중인 근접 요청과 일치하지 않음");
+            break;
+          }
+          logPacket("rx", raw, packet, "Arduino 승인 대기 시간 만료", [["대기", now - approval.receivedAt]]);
+          finishApproval("Arduino의 근접 승인 요청이 만료되었습니다.");
+          break;
+      }
+    }
+
+    function consumeBytes(connection, bytes) {
+      for (const byte of bytes) {
+        if (connection.closing) return;
+        if (byte === 10) {
+          const now = performance.now();
+          const raw = connection.line.endsWith("\r") && !connection.overflow
+            ? connection.line.slice(0, -1) : connection.line;
+          handleFrame(raw + (connection.overflow ? "…" : ""), connection.overflow, now);
+          connection.line = "";
+          connection.overflow = false;
+        } else if (connection.line.length <= MAX_FRAME_BYTES) {
+          connection.line += String.fromCharCode(byte);
+        } else {
+          connection.overflow = true;
+        }
+      }
+    }
+
+    async function readSerial(connection) {
+      while (!connection.closing && connection.port.readable) {
+        const reader = connection.port.readable.getReader();
+        connection.reader = reader;
+        try {
+          while (!connection.closing) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) consumeBytes(connection, value);
+          }
+          break;
+        } catch {
+          if (connection.closing) break;
+          logPacket("rx", connection.line, null, "시리얼 읽기 오류", [], true);
+          connection.line = "";
+          connection.overflow = false;
+        } finally {
+          reader.releaseLock();
+          connection.reader = null;
+        }
+      }
+      if (!connection.closing) {
+        void disconnect(connection, "idle", "USB 연결이 끊겼습니다.");
+      }
+    }
+
+    let lastSession = null;
+
+    function startSession(connection, message) {
+      clearRequests();
+      finishApproval("Arduino 연결을 확인하는 중입니다.");
+      logging = false;
+      pendingLog = null;
+      streamId = null;
+      nextLogId = 1;
+      lastProximityId = 0;
+      resetCharts();
+      const random = new Uint32Array(1);
+      do {
+        crypto.getRandomValues(random);
+        sid = random[0].toString(16).toUpperCase().padStart(8, "0");
+      } while (sid === "00000000" || sid === lastSession);
+      lastSession = sid;
+      showPhase("syncing", message);
+      sendRequest("HELLO", 0, [], () => {
+        showPhase("ready", "Arduino Uno 연결 완료");
+        $("proximity-status").textContent = "근접 요청 대기 중";
+      }, () => {
+        void disconnect(connection, "error", "Arduino 응답이 없습니다. 포트와 Uno 펌웨어를 확인하세요.");
+      });
+    }
+
+    function toggleLogging() {
+      if (phase !== "ready" || pendingLog !== null) return;
+      const connection = link;
+      if (nextLogId > UINT32_MAX) {
+        startSession(connection, "로그 ID를 갱신하는 중입니다.");
+        return;
+      }
+      const id = nextLogId++;
+      const setting = logging ? "OFF" : "ON";
+      pendingLog = setting;
+      if (setting === "OFF") {
+        armFrom = armTo;
+        scheduleCharts();
+      }
+      renderToggle();
+      sendRequest("LOG_SET", id, [setting], () => {
+        pendingLog = null;
+        logging = setting === "ON";
+        streamId = logging ? id : null;
+        if (logging) resetCharts();
+        renderToggle();
+      }, () => {
+        startSession(connection, "로그 확인 시간이 초과되어 Arduino와 다시 동기화합니다.");
+      });
+    }
+
+    async function connect() {
+      showPhase("opening", "Arduino 시리얼 포트를 선택하세요.");
+      let port;
+      let opened = false;
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none" });
+        opened = true;
+        const writer = port.writable.getWriter();
+        const connection = {
+          port, writer, reader: null, readTask: null, writes: Promise.resolve(),
+          closing: false, line: "", overflow: false, onDisconnect: null,
+        };
+        connection.onDisconnect = () => void disconnect(connection, "idle", "USB 연결이 끊겼습니다.");
+        link = connection;
+        port.addEventListener("disconnect", connection.onDisconnect);
+        connection.readTask = readSerial(connection);
+        startSession(connection, "Arduino의 연결 확인을 기다리는 중입니다.");
+      } catch (error) {
+        const cancelled = error.name === "NotFoundError";
+        const message = cancelled ? "Arduino를 USB로 연결하고 시리얼 포트를 선택하세요." :
+          error.name === "SecurityError" && location.protocol === "file:" ?
+            "파일에서 포트 접근이 차단되었습니다. localhost에서 이 파일을 열어 주세요." :
+            "포트를 열 수 없습니다. 포트 권한과 시리얼 모니터 사용 여부를 확인하세요.";
+        if (link?.port === port && link) {
+          void disconnect(link, "error", message);
+        } else {
+          if (opened) await port.close().catch(() => {});
+          showPhase(cancelled ? "idle" : "error", message);
+        }
+      }
+    }
+
+    async function disconnect(connection, next, message) {
+      if (link !== connection || connection.closing) return;
+      connection.closing = true;
+      connection.port.removeEventListener("disconnect", connection.onDisconnect);
+      clearRequests();
+      finishApproval("Arduino 연결 후 근접 요청을 확인할 수 있습니다.");
+      logging = false;
+      streamId = null;
+      pendingLog = null;
+      sid = null;
+      armFrom = armTo;
+      scheduleCharts();
+      showPhase("closing", message);
+
+      await Promise.allSettled([
+        connection.reader?.cancel(),
+        connection.writer.abort(),
+        connection.readTask,
+        connection.writes,
+      ]);
+      connection.writer.releaseLock();
+      await connection.port.close().catch(() => {});
+      link = null;
+      showPhase(next, message);
+    }
+
+    $("connect").addEventListener("click", () => {
+      if (link) void disconnect(link, "idle", "Arduino 연결을 종료했습니다.");
+      else if (phase !== "opening") void connect();
+    });
+    $("toggle").addEventListener("click", toggleLogging);
+    $("approve").addEventListener("click", () => decide("O"));
+    $("deny").addEventListener("click", () => decide("X"));
+    for (const [id, step] of [["older", -1], ["newer", 1], ["latest", 0]]) {
+      $(id).addEventListener("click", () => {
+        followLog = step === 0;
+        packetPage += step;
+        $("packet-window").scrollTop = 0;
+        cancelAnimationFrame(packetFrame);
+        renderPackets();
+      });
+    }
+
+    const chartResize = new ResizeObserver(scheduleCharts);
+    for (const id of ["sweep", "angle-plot", "distance-plot"]) chartResize.observe($(id));
+    reduceMotion.addEventListener("change", scheduleCharts);
+    scheduleCharts();
+
+    if (!window.isSecureContext) {
+      showPhase("error", "Web Serial을 사용하려면 localhost 또는 HTTPS에서 이 파일을 여세요.");
+      $("connect").disabled = true;
+    } else if (!navigator.serial) {
+      showPhase("error", "Web Serial을 지원하는 데스크톱 Chrome에서 이 파일을 여세요.");
+    }
+  </script>
+</body>
+</html>
